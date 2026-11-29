@@ -84,7 +84,8 @@ export const locateOffset = (markdown: string, target: ClickTarget): number => {
 /**
  * Finds the rendered text and the offset in it that show the source `offset`. It is the reverse of
  * {@link locateOffset} and matches the texts the same way. An offset inside Markdown syntax goes to the start
- * of the next text, and an offset after the last text goes to its end. Returns `null` when no text matches.
+ * of the next text, an offset in the spaces after a text goes to its end (the render drops them), and an offset
+ * after the last text goes to its end. Returns `null` when no text matches.
  */
 export const locateText = (markdown: string, block: BlockTexts, offset: number): TextPosition | null => {
   const source = markdown.replace(/\r\n|\r/g, '\n');
@@ -102,11 +103,10 @@ export const locateText = (markdown: string, block: BlockTexts, offset: number):
     if (offset < found) {
       return { index, offset: leading };
     }
-    const trailing = text.length - leading - core.length;
-    const tail = source.slice(found + core.length, Math.min(end, found + core.length + trailing));
-    const spaces = tail.length - tail.trimStart().length;
+    const after = source.slice(found + core.length, end);
+    const spaces = /^[ \t]*/.exec(after)[0].length;
     if (offset <= found + core.length + spaces) {
-      return { index, offset: leading + offset - found };
+      return { index, offset: Math.min(leading + offset - found, text.length) };
     }
     cursor = found + core.length;
     last = { index, offset: leading + core.length };

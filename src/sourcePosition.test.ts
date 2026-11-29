@@ -75,6 +75,10 @@ describe('locateText', () => {
     expect(locateText('- a\n- b\n', { start: 0, end: 8, texts: ['a', 'b'] }, 8)).toEqual({ index: 1, offset: 1 });
   });
 
+  test('puts an offset in the spaces after a text at the end of that text, not in the next item', () => {
+    expect(locateText('- a \n- b\n', { start: 0, end: 9, texts: ['a', 'b'] }, 4)).toEqual({ index: 0, offset: 1 });
+  });
+
   test('returns null for a block without text', () => {
     expect(locateText('---\n', { start: 0, end: 4, texts: [] }, 1)).toBeNull();
   });

@@ -68,6 +68,12 @@ const prepareEditable = () => {
   content.querySelectorAll(READ_ONLY).forEach((node) => {
     node.contentEditable = 'false';
   });
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (isSourceText(node) && /^ | $/.test(node.data) && (node.previousSibling === null || node.nextSibling === null)) {
+      node.data = visibleSpaces(node.data, 0, node.data.length);
+    }
+  }
 };
 
 // A point between elements goes to the closest text that comes from the source.
@@ -219,17 +225,32 @@ const editSource = (from, to, text, caret) => {
   requestPreview(caret);
 };
 
+// An offset after the end of a block on the same line, such as the space after an empty item marker, still
+// belongs to that block. The parser leaves it out of the block.
 const blockAt = (offset) => {
   const blocks = sourceBlocks();
-  return blocks.find((block) => {
+  const containing = blocks.find((block) => {
     const [start, end] = blockRange(block);
     return start <= offset && offset <= end;
-  }) ?? blocks.find((block) => blockRange(block)[0] >= offset) ?? blocks.at(-1);
+  });
+  if (containing) {
+    return containing;
+  }
+  const previous = blocks.findLast((block) => blockRange(block)[1] < offset);
+  if (previous && !localSource.slice(blockRange(previous)[1], offset).includes('\\n')) {
+    return previous;
+  }
+  return blocks.find((block) => blockRange(block)[0] >= offset) ?? blocks.at(-1);
 };
 
-const emptyLineAfter = (block, node) =>
-  [...block.querySelectorAll('li, p, h1, h2, h3, h4, h5, h6, td, th')].find((element) =>
-    element.textContent.trim() === '' && (!node || node.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
+const EMPTY_LINE_HOSTS = 'li, p, h1, h2, h3, h4, h5, h6, td, th';
+
+// The empty line that follows \`after\` and, when given, precedes \`before\`.
+const emptyLineBetween = (block, after, before = null) =>
+  [...block.querySelectorAll(EMPTY_LINE_HOSTS)].find((element) =>
+    element.textContent.trim() === '' &&
+    (!after || after.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    (!before || before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING));
 
 const placeCaret = (offset) => {
   virtualCaret = null;
@@ -247,8 +268,13 @@ const placeCaret = (offset) => {
     selection.collapse(nodes[position.index], position.offset);
     return;
   }
-  const empty = emptyLineAfter(block, position ? nodes[position.index] : null);
+  const node = position ? nodes[position.index] : null;
+  const atTextStart = node !== null && position.offset === node.data.length - node.data.trimStart().length;
+  const empty = (atTextStart ? emptyLineBetween(block, nodes[position.index - 1] ?? null, node) : null) ?? emptyLineBetween(block, node);
   if (empty) {
+    if (empty.childNodes.length === 0) {
+      empty.append(document.createElement('br'));
+    }
     selection.collapse(empty, 0);
   } else if (position) {
     selection.collapse(nodes[position.index], position.offset);
