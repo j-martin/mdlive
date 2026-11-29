@@ -1,1 +1,2 @@
 - [x] Add mise command to test a live build against a copy of the README.md
+- [x] tab and shift+tab should indent bullet or number point.

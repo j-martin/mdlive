@@ -1,1 +1,1 @@
-- [ ] tab and shift+tab should indent bullet or number point.
+- [ ] 
