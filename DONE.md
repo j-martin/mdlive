@@ -1,0 +1,1 @@
+- [x] Add mise command to test a live build against a copy of the README.md

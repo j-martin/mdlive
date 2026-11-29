@@ -23,6 +23,8 @@ To install the binary in a different folder, set `INSTALL_DIR`. Example: `INSTAL
 1. Run `bun run build`.
 2. Use the binary at `dist/mdlive`. The binary includes the Bun runtime, so the target machine does not need Bun.
 
+To build the binary and try it on a copy of this `README.md` in a temporary git repository, run `mise run try`. Options after `--` go to `mdlive`. Example: `mise run try -- --browser`.
+
 ## Use
 
 ```sh

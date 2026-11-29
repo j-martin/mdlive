@@ -8,3 +8,25 @@ run = [
   "bun install",
   "bun run install-bin",
 ]
+
+[tasks.try]
+description = "Build the binary and run it against a copy of README.md in a temporary git repository"
+run = """
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+
+_try() {
+  local tmp="${TMPDIR:-/tmp}"
+  local dir
+  bun run build
+  dir="$(mktemp -d "${tmp%/}/mdlive-try.XXXXXX")"
+  git init --quiet "${dir}"
+  cp README.md "${dir}/README.md"
+  git -C "${dir}" add README.md
+  git -C "${dir}" -c user.name=mdlive -c user.email=mdlive@localhost commit --quiet --message "Copy of README.md"
+  echo "Running against ${dir}/README.md"
+  ./dist/mdlive "${dir}/README.md" "$@"
+}
+
+_try "$@"
+"""
