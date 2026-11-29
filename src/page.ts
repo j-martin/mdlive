@@ -419,6 +419,8 @@ const trackEdit = () => {
   }
 };
 
+let startInEditMode = new URLSearchParams(location.search).has('edit');
+
 const connect = () => {
   const source = new EventSource('/events');
   source.onopen = () => statusDot.classList.add('live');
@@ -475,6 +477,10 @@ const applySnapshot = (snapshot) => {
   layoutReview();
   applyEditOnClick();
   renderBase();
+  if (startInEditMode && snapshot.canEdit) {
+    startInEditMode = false;
+    setEditMode(true);
+  }
 };
 
 let committing = false;

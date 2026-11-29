@@ -48,6 +48,7 @@ Options:
 - `--file <path>`: with a pull request link, the file of the pull request to show.
 - `--base <ref>`: the git ref to compare with. The default is `HEAD`.
 - `--port <number>`: the HTTP port. The default is a random free port.
+- `--view`: do not start in the **Edit** mode. A local file opens in **Edit** by default.
 - `--browser`: open the page in the default browser instead of a window.
 - `--no-open`: do not open a window or a browser. Only start the server.
 

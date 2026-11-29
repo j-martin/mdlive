@@ -15,6 +15,7 @@ Options:
   --base <ref>     Git ref to compare with (default: HEAD). Example: --base master
   --file <path>    File of the pull request to show (default: its first Markdown file)
   --port <number>  HTTP port (default: random free port)
+  --view           Do not start in edit mode
   --browser        Open the page in the default browser instead of a window
   --no-open        Do not open a window or a browser, only start the server
   --help           Show this help`;
@@ -23,6 +24,7 @@ type Display = 'window' | 'browser' | 'none';
 
 type Options = {
   config: StartConfig;
+  edit: boolean;
   display: Display;
 };
 
@@ -34,6 +36,7 @@ const parseOptions = (): Options => {
       base: { type: 'string', default: 'HEAD' },
       file: { type: 'string' },
       port: { type: 'string', default: '0' },
+      view: { type: 'boolean', default: false },
       browser: { type: 'boolean', default: false },
       'no-open': { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
@@ -56,7 +59,7 @@ const parseOptions = (): Options => {
   const config: StartConfig = parsePullRequestUrl(target)
     ? { kind: 'pull-request', url: target, file: values.file ?? null, port }
     : { kind: 'file', file: target, base: values.base, port };
-  return { config, display };
+  return { config, display, edit: !values.view };
 };
 
 const fail = (message: string): never => {
@@ -79,19 +82,21 @@ const startAppInWorker = (config: StartConfig): Promise<{ url: string; fileLabel
     worker.postMessage(config);
   });
 
+const withEditFlag = (url: string, edit: boolean): string => (edit ? `${url}${url.includes('?') ? '&' : '?'}edit` : url);
+
 const main = async (): Promise<void> => {
   const options = parseOptions();
   const config = options.config;
   if (options.display !== 'window') {
     const app = await start(config);
     if (options.display === 'browser') {
-      openUrl(app.url);
+      openUrl(withEditFlag(app.url, options.edit));
     }
     return;
   }
   const app = await startAppInWorker(config);
   const { openWindow } = await import('./src/window');
-  openWindow(app.url, `${app.fileLabel} · mdlive`);
+  openWindow(withEditFlag(app.url, options.edit), `${app.fileLabel} · mdlive`);
   process.exit(0);
 };
 
