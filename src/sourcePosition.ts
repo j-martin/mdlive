@@ -166,6 +166,7 @@ export const shiftListItem = (markdown: string, offset: number, outdent: boolean
   }
   const indent = current[1].length;
   let delta = 0;
+  let parent = -1;
   for (let before = index - 1; before >= 0; before -= 1) {
     const other = item(lines[before]);
     if (other === null) {
@@ -176,16 +177,38 @@ export const shiftListItem = (markdown: string, offset: number, outdent: boolean
     }
     if (outdent && other[1].length < indent) {
       delta = other[1].length - indent;
+      parent = before;
       break;
     }
     if (!outdent && other[1].length <= indent) {
       delta = other[0].length - indent;
+      parent = before;
       break;
     }
   }
   if (delta === 0) {
     return null;
   }
+  // An ordered list that does not start at 1 cannot interrupt a paragraph, so a moved numbered item follows the
+  // number of its new previous sibling, or restarts at 1.
+  let renumbered = lines[index];
+  const ordered = /^( *)(\d+)([.)])/.exec(lines[index]);
+  if (ordered !== null) {
+    let number = 1;
+    for (let before = index - 1; before >= parent; before -= 1) {
+      const other = item(lines[before]);
+      if (other === null || other[1].length > indent + delta) {
+        continue;
+      }
+      const sibling = /^ *(\d+)([.)])/.exec(lines[before]);
+      if (other[1].length === indent + delta && sibling !== null && sibling[2] === ordered[3]) {
+        number = Number(sibling[1]) + 1;
+      }
+      break;
+    }
+    renumbered = ordered[1] + String(number) + lines[index].slice(ordered[0].length - ordered[3].length);
+  }
+  const markerDelta = renumbered.length - lines[index].length;
   let last = index;
   for (let next = index + 1; next < lines.length; next += 1) {
     if (lines[next].trim() === '') {
@@ -196,17 +219,18 @@ export const shiftListItem = (markdown: string, offset: number, outdent: boolean
     }
     last = next;
   }
-  const moved = lines.slice(index, last + 1).map((line) => {
+  const moved = [renumbered, ...lines.slice(index + 1, last + 1)].map((line) => {
     if (line.trim() === '') {
       return line;
     }
     return delta > 0 ? ' '.repeat(delta) + line : line.slice(Math.min(-delta, line.length - line.trimStart().length));
   });
+  const afterMarker = offset >= starts[index] + current[0].length - current[3].length;
   return {
     from: starts[index],
     to: starts[last] + lines[last].length,
     text: moved.join('\n'),
-    caretDelta: delta,
+    caretDelta: delta + (afterMarker ? markerDelta : 0),
   };
 };
 

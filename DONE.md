@@ -1,2 +1,3 @@
 - [x] Add mise command to test a live build against a copy of the README.md
 - [x] tab and shift+tab should indent bullet or number point.
+  - [x] It should work for numbered items. It only works for bullet points right now. Pressing `Tab` merges the numbered items now.

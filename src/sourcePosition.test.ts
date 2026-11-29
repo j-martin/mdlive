@@ -166,7 +166,22 @@ describe('shiftListItem', () => {
   });
 
   test('moves a numbered item in by the width of the previous marker', () => {
-    expect(apply('1. a\n2. b\n', 6, false)).toBe('1. a\n   2. b\n');
+    expect(apply('1. a\n2. b\n', 6, false)).toBe('1. a\n   1. b\n');
+  });
+
+  test('numbers a moved item after its new previous sibling', () => {
+    expect(apply('1. a\n   1. b\n2. c\n', 15, false)).toBe('1. a\n   1. b\n   2. c\n');
+    expect(apply('1. a\n   1. b\n2. c\n', 9, true)).toBe('1. a\n2. b\n2. c\n');
+  });
+
+  test('restarts at 1 a numbered item that follows a different list', () => {
+    expect(apply('- a\n  2. b\n', 6, true)).toBe('- a\n1. b\n');
+  });
+
+  test('moves the caret with a marker that changes width', () => {
+    const shift = shiftListItem('1. a\n   1. b\n10. c\n', 18, false);
+    expect(shift?.text).toBe('   2. c');
+    expect(shift?.caretDelta).toBe(2);
   });
 
   test('moves an item out to the level of its parent', () => {
