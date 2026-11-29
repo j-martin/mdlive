@@ -147,8 +147,8 @@ export type ListShift = {
 
 /**
  * Moves the list item at `offset`, and the lines nested under it, one level in (`outdent` false) or out.
- * An item moves in under the previous item of its level, and out to the level of its parent. Returns `null`
- * when the line is not a list item or cannot move.
+ * An item moves in under the previous item of its level, and out to the level of its parent. An item that cannot
+ * move out moves its nested items out instead. Returns `null` when the line is not a list item or nothing can move.
  */
 export const shiftListItem = (markdown: string, offset: number, outdent: boolean): ListShift | null => {
   const lines = markdown.split('\n');
@@ -186,45 +186,68 @@ export const shiftListItem = (markdown: string, offset: number, outdent: boolean
       break;
     }
   }
-  if (delta === 0) {
-    return null;
-  }
   // An ordered list that does not start at 1 cannot interrupt a paragraph, so a moved numbered item follows the
   // number of its new previous sibling, or restarts at 1.
-  let renumbered = lines[index];
-  const ordered = /^( *)(\d+)([.)])/.exec(lines[index]);
-  if (ordered !== null) {
-    let number = 1;
-    for (let before = index - 1; before >= parent; before -= 1) {
-      const other = item(lines[before]);
-      if (other === null || other[1].length > indent + delta) {
-        continue;
-      }
-      const sibling = /^ *(\d+)([.)])/.exec(lines[before]);
-      if (other[1].length === indent + delta && sibling !== null && sibling[2] === ordered[3]) {
-        number = Number(sibling[1]) + 1;
-      }
-      break;
+  const follow = (line: string, previous: string | null): string => {
+    const ordered = /^( *)(\d+)([.)])/.exec(line);
+    if (ordered === null) {
+      return line;
     }
-    renumbered = ordered[1] + String(number) + lines[index].slice(ordered[0].length - ordered[3].length);
-  }
-  const markerDelta = renumbered.length - lines[index].length;
+    const sibling = previous === null ? null : /^ *(\d+)([.)])/.exec(previous);
+    const number = sibling !== null && sibling[2] === ordered[3] ? Number(sibling[1]) + 1 : 1;
+    return ordered[1] + String(number) + line.slice(ordered[0].length - ordered[3].length);
+  };
+  const shiftLine = (line: string, by: number): string => {
+    if (line.trim() === '') {
+      return line;
+    }
+    return by > 0 ? ' '.repeat(by) + line : line.slice(Math.min(-by, line.length - line.trimStart().length));
+  };
+  const indentOf = (line: string): number => line.length - line.trimStart().length;
   let last = index;
   for (let next = index + 1; next < lines.length; next += 1) {
     if (lines[next].trim() === '') {
       continue;
     }
-    if (lines[next].length - lines[next].trimStart().length <= indent) {
+    if (indentOf(lines[next]) <= indent) {
       break;
     }
     last = next;
   }
-  const moved = [renumbered, ...lines.slice(index + 1, last + 1)].map((line) => {
-    if (line.trim() === '') {
-      return line;
+  if (delta === 0) {
+    // An item that cannot move out moves the items nested under it out to its own level instead.
+    const first = lines.slice(index + 1, last + 1).find((line) => line.trim() !== '');
+    if (!outdent || first === undefined || item(first) === null) {
+      return null;
     }
-    return delta > 0 ? ' '.repeat(delta) + line : line.slice(Math.min(-delta, line.length - line.trimStart().length));
-  });
+    const childIndent = indentOf(first);
+    let previous = lines[index];
+    const children = lines.slice(index + 1, last + 1).map((line) => {
+      if (item(line) === null || indentOf(line) !== childIndent) {
+        return shiftLine(line, indent - childIndent);
+      }
+      previous = follow(shiftLine(line, indent - childIndent), previous);
+      return previous;
+    });
+    return {
+      from: starts[index + 1],
+      to: starts[last] + lines[last].length,
+      text: children.join('\n'),
+      caretDelta: 0,
+    };
+  }
+  let previous: string | null = null;
+  for (let before = index - 1; before >= parent; before -= 1) {
+    const other = item(lines[before]);
+    if (other === null || other[1].length > indent + delta) {
+      continue;
+    }
+    previous = other[1].length === indent + delta ? lines[before] : null;
+    break;
+  }
+  const renumbered = follow(lines[index], previous);
+  const markerDelta = renumbered.length - lines[index].length;
+  const moved = [renumbered, ...lines.slice(index + 1, last + 1)].map((line) => shiftLine(line, delta));
   const afterMarker = offset >= starts[index] + current[0].length - current[3].length;
   return {
     from: starts[index],

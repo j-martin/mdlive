@@ -78,7 +78,7 @@ The window uses the system WebView through [`webview-bun`](https://github.com/tr
 - The page renders `mermaid` code blocks that did not change.
 - Choose the **Edit** mode (or press `i`) to edit the rendered text in place, and press `Escape` (or click **Edit** again) to stop. The cursor starts in the first text on screen, so the page does not scroll. Changes are saved to the Markdown file when you press `Cmd+S` or `Ctrl+S`, when the page loses focus, after 10 seconds without edits, when you stop editing, and before the window closes:
   - Typing, deleting and pasting change the source text under the cursor, so formatting stays as it is.
-  - `Tab` moves the list item under the cursor, with the items nested under it, in under the previous item. `Shift+Tab` moves it out to the level of its parent. A numbered item takes the number after the item above it at its new level, or `1` when it starts a new list.
+  - `Tab` moves the list item under the cursor, with the items nested under it, in under the previous item. `Shift+Tab` moves it out to the level of its parent. When the item is already at the top level, `Shift+Tab` moves the items nested under it out to its level instead. A numbered item takes the number after the item above it at its new level, or `1` when it starts a new list.
   - `Enter` starts a new paragraph, or a new item in a list. In a code block it starts a new line.
   - `Cmd+B` and `Cmd+I` make the selection bold or italic. `Cmd+Z` and `Cmd+Shift+Z` undo and redo.
   - Removed text, diagrams and images cannot be edited. A character typed as Markdown syntax (for example `*`) goes to the file as is.

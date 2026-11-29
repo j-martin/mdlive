@@ -188,6 +188,15 @@ describe('shiftListItem', () => {
     expect(apply('- a\n  - b\n- c\n', 6, true)).toBe('- a\n- b\n- c\n');
   });
 
+  test('moves the nested items out when the item cannot move out', () => {
+    expect(apply('- a\n  - b\n    - c\n  - d\n- e\n', 0, true)).toBe('- a\n- b\n  - c\n- d\n- e\n');
+  });
+
+  test('numbers the nested items it moves out after the item', () => {
+    expect(apply('1. a\n   1. b\n   2. c\n', 0, true)).toBe('1. a\n2. b\n3. c\n');
+    expect(apply('- a\n  2. b\n', 0, true)).toBe('- a\n1. b\n');
+  });
+
   test('cannot move the first item in or a top level item out', () => {
     expect(shiftListItem('- a\n- b\n', 0, false)).toBeNull();
     expect(shiftListItem('- a\n- b\n', 4, true)).toBeNull();
