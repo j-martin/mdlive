@@ -1,4 +1,4 @@
-import { listContinuation, locateOffset, locateText, visibleSpaces } from './sourcePosition';
+import { listContinuation, locateOffset, locateText, visibleSpaces, shiftListItem } from './sourcePosition';
 
 /**
  * Page script that lets the user edit the rendered text in place. It runs in the same scope as the page script
@@ -13,6 +13,7 @@ export const EDITOR_SCRIPT = `
 const locateOffset = ${locateOffset.toString()};
 const locateText = ${locateText.toString()};
 const listContinuation = ${listContinuation.toString()};
+const shiftListItem = ${shiftListItem.toString()};
 const visibleSpaces = ${visibleSpaces.toString()};
 
 const editModeBox = document.getElementById('edit-mode');
@@ -456,6 +457,15 @@ const wrapSelection = (marker) => {
   editSource(from, to, marker + removed + marker, to + marker.length * (removed === '' ? 1 : 2));
 };
 
+// Tab and Shift+Tab move the list item at the caret in or out, with the items nested under it.
+const shiftItem = (outdent) => {
+  const caret = activeVirtualCaret()?.offset ?? (localSource === null ? null : caretSourceOffset());
+  const shift = caret === null ? null : shiftListItem(localSource, caret, outdent);
+  if (shift !== null) {
+    editSource(shift.from, shift.to, shift.text, caret + shift.caretDelta);
+  }
+};
+
 const insertedText = (event, from) => {
   switch (event.inputType) {
     case 'insertText':
@@ -539,6 +549,9 @@ content.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     event.preventDefault();
     setEditMode(false);
+  } else if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    event.preventDefault();
+    shiftItem(event.shiftKey);
   } else if ((event.metaKey || event.ctrlKey) && !event.altKey && (key === 'z' || key === 'b' || key === 'i')) {
     event.preventDefault();
     event.stopImmediatePropagation();

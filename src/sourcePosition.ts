@@ -1,4 +1,4 @@
-// The page runs locateOffset, locateText and listContinuation too, through Function.prototype.toString.
+// The page runs locateOffset, locateText, listContinuation and shiftListItem too, through Function.prototype.toString.
 // Keep them self-contained: no reference to anything else in this module.
 
 export type ClickTarget = {
@@ -132,6 +132,82 @@ export const listContinuation = (markdown: string, offset: number): string => {
   const [, indent, bullet, number, delimiter, space, task] = item;
   const marker = number === undefined ? bullet : `${Number(number) + 1}${delimiter}`;
   return `\n${indent}${marker}${space}${task === undefined ? '' : '[ ] '}`;
+};
+
+export type ListShift = {
+  /** Offset where the replaced text starts. */
+  from: number;
+  /** Offset where the replaced text ends. */
+  to: number;
+  /** Text that replaces the source between `from` and `to`. */
+  text: string;
+  /** How many characters the caret moves, negative when the item moves out. */
+  caretDelta: number;
+};
+
+/**
+ * Moves the list item at `offset`, and the lines nested under it, one level in (`outdent` false) or out.
+ * An item moves in under the previous item of its level, and out to the level of its parent. Returns `null`
+ * when the line is not a list item or cannot move.
+ */
+export const shiftListItem = (markdown: string, offset: number, outdent: boolean): ListShift | null => {
+  const lines = markdown.split('\n');
+  const starts: number[] = [];
+  let position = 0;
+  for (const line of lines) {
+    starts.push(position);
+    position += line.length + 1;
+  }
+  const index = starts.findLastIndex((start) => start <= offset);
+  const item = (line: string) => /^( *)([-*+]|\d+[.)])( +)/.exec(line);
+  const current = item(lines[index]);
+  if (current === null) {
+    return null;
+  }
+  const indent = current[1].length;
+  let delta = 0;
+  for (let before = index - 1; before >= 0; before -= 1) {
+    const other = item(lines[before]);
+    if (other === null) {
+      if (lines[before].trim() === '') {
+        continue;
+      }
+      break;
+    }
+    if (outdent && other[1].length < indent) {
+      delta = other[1].length - indent;
+      break;
+    }
+    if (!outdent && other[1].length <= indent) {
+      delta = other[0].length - indent;
+      break;
+    }
+  }
+  if (delta === 0) {
+    return null;
+  }
+  let last = index;
+  for (let next = index + 1; next < lines.length; next += 1) {
+    if (lines[next].trim() === '') {
+      continue;
+    }
+    if (lines[next].length - lines[next].trimStart().length <= indent) {
+      break;
+    }
+    last = next;
+  }
+  const moved = lines.slice(index, last + 1).map((line) => {
+    if (line.trim() === '') {
+      return line;
+    }
+    return delta > 0 ? ' '.repeat(delta) + line : line.slice(Math.min(-delta, line.length - line.trimStart().length));
+  });
+  return {
+    from: starts[index],
+    to: starts[last] + lines[last].length,
+    text: moved.join('\n'),
+    caretDelta: delta,
+  };
 };
 
 /**

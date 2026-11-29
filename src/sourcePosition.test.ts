@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { listContinuation, locateClick, locateOffset, locateText, visibleSpaces } from './sourcePosition';
+import { listContinuation, locateClick, shiftListItem, locateOffset, locateText, visibleSpaces } from './sourcePosition';
 
 const blockOf = (source: string, block: string): { start: number; end: number } => {
   const start = source.indexOf(block);
@@ -148,5 +148,37 @@ describe('visibleSpaces', () => {
 
   test('leaves spaces outside the range unchanged', () => {
     expect(visibleSpaces('a  b ', 4, 5)).toBe('a  b\u00a0');
+  });
+});
+
+describe('shiftListItem', () => {
+  const apply = (source: string, offset: number, outdent: boolean): string | null => {
+    const shift = shiftListItem(source, offset, outdent);
+    return shift === null ? null : source.slice(0, shift.from) + shift.text + source.slice(shift.to);
+  };
+
+  test('moves an item in under the previous item', () => {
+    expect(apply('- a\n- b\n- c\n', 6, false)).toBe('- a\n  - b\n- c\n');
+  });
+
+  test('moves the items nested under it too', () => {
+    expect(apply('- a\n- b\n  - c\n- d\n', 6, false)).toBe('- a\n  - b\n    - c\n- d\n');
+  });
+
+  test('moves a numbered item in by the width of the previous marker', () => {
+    expect(apply('1. a\n2. b\n', 6, false)).toBe('1. a\n   2. b\n');
+  });
+
+  test('moves an item out to the level of its parent', () => {
+    expect(apply('- a\n  - b\n- c\n', 6, true)).toBe('- a\n- b\n- c\n');
+  });
+
+  test('cannot move the first item in or a top level item out', () => {
+    expect(shiftListItem('- a\n- b\n', 0, false)).toBeNull();
+    expect(shiftListItem('- a\n- b\n', 4, true)).toBeNull();
+  });
+
+  test('ignores a line that is not an item', () => {
+    expect(shiftListItem('text\n', 2, false)).toBeNull();
   });
 });
