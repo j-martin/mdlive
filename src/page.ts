@@ -44,6 +44,7 @@ header button:disabled { opacity: .4; cursor: default; }
 header .history .count { color: var(--muted); font-variant-numeric: tabular-nums; }
 body.editing main { caret-color: var(--focus); }
 body.editing main:focus { outline: none; }
+body.editing main .new-line { background: rgba(46, 160, 67, 0.25); border-radius: 3px; min-height: 1.5em; }
 header button[aria-pressed="true"] { background: color-mix(in srgb, var(--focus) 22%, var(--code-bg)); border-color: var(--focus); }
 header .mode { display: inline-flex; align-items: center; gap: 8px; }
 header .mode-label { color: var(--muted); }

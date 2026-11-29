@@ -252,8 +252,22 @@ const emptyLineBetween = (block, after, before = null) =>
     (!after || after.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) &&
     (!before || before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING));
 
+// True when the offset is on a line that only has spaces or an item marker before it and spaces after it.
+const onNewLine = (offset) => {
+  const lineStart = localSource.lastIndexOf('\\n', offset - 1) + 1;
+  const lineEnd = localSource.indexOf('\\n', offset);
+  const line = [localSource.slice(lineStart, offset), localSource.slice(offset, lineEnd === -1 ? undefined : lineEnd)];
+  return /^\\s*([-*+]|\\d+[.)])?\\s*(\\[[ xX]\\]\\s*)?$/.test(line[0]) && line[1].trim() === '';
+};
+
+const clearNewLine = () => {
+  content.querySelectorAll('[data-placeholder]').forEach((element) => element.remove());
+  content.querySelectorAll('.new-line').forEach((element) => element.classList.remove('new-line'));
+};
+
 const placeCaret = (offset) => {
   virtualCaret = null;
+  clearNewLine();
   const block = blockAt(offset);
   if (!block) {
     return;
@@ -270,11 +284,22 @@ const placeCaret = (offset) => {
   }
   const node = position ? nodes[position.index] : null;
   const atTextStart = node !== null && position.offset === node.data.length - node.data.trimStart().length;
-  const empty = (atTextStart ? emptyLineBetween(block, nodes[position.index - 1] ?? null, node) : null) ?? emptyLineBetween(block, node);
+  const newLine = onNewLine(offset);
+  let empty = (atTextStart ? emptyLineBetween(block, nodes[position.index - 1] ?? null, node) : null) ?? emptyLineBetween(block, node);
+  if (!empty && newLine && block.tagName !== 'PRE') {
+    empty = document.createElement('p');
+    empty.dataset.placeholder = '';
+    if (atTextStart) {
+      block.before(empty);
+    } else {
+      block.after(empty);
+    }
+  }
   if (empty) {
     if (empty.childNodes.length === 0) {
       empty.append(document.createElement('br'));
     }
+    empty.classList.toggle('new-line', newLine);
     selection.collapse(empty, 0);
   } else if (position) {
     selection.collapse(nodes[position.index], position.offset);
@@ -452,6 +477,7 @@ content.addEventListener('beforeinput', (event) => {
     return;
   }
   event.preventDefault();
+  content.querySelectorAll('.new-line').forEach((element) => element.classList.remove('new-line'));
   if (localSource === null) {
     return;
   }
@@ -539,6 +565,14 @@ content.addEventListener('drop', (event) => {
   }
 });
 
+document.addEventListener('selectionchange', () => {
+  const selection = window.getSelection();
+  content.querySelectorAll('.new-line').forEach((element) => {
+    if (!element.contains(selection.focusNode)) {
+      element.classList.remove('new-line');
+    }
+  });
+});
 editModeBox.addEventListener('change', () => setEditMode(editModeBox.checked));
 content.addEventListener('focusout', (event) => {
   if (editModeBox.checked && !content.contains(event.relatedTarget)) {
