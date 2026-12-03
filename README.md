@@ -59,6 +59,7 @@ Options:
 The window uses the system WebView through [`webview-bun`](https://github.com/tr1ckydev/webview-bun): WebKit on macOS, WebKitGTK 6 on Linux (install `libwebkitgtk-6.0-4`), and WebView2 on Windows. The window opens at the full height of the screen. On macOS, the app shows an `mdlive` icon in the Dock and the `Cmd+Tab` switcher. The name in the switcher is the name of the process: `mdlive` for the binary, `bun` when you run `bun index.ts`. The window has no menu bar, so the page handles these shortcuts:
 
 - `Cmd+C` copies, `Cmd+X` cuts, `Cmd+V` pastes, `Cmd+Z` undoes, `Cmd+Shift+Z` redoes, `Cmd+A` selects all, `Cmd+R` reloads.
+- `Cmd+=` and `Cmd+-` scale the page up and down, and `Cmd+0` resets the scale. The window remembers the scale.
 - `Cmd+W` or `Cmd+Q` quits `mdlive`.
 - A link to another site opens in the default browser.
 

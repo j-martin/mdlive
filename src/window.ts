@@ -9,7 +9,21 @@ const HEIGHT = 900;
 // WebKit does not let page scripts read the clipboard, so paste goes through a native binding.
 // The page reports the screen height because webview-bun cannot read it. WebKit reports an outer height of 0,
 // so the window asks for the whole available height and macOS fits it under the menu bar.
+// The zoom is kept in localStorage so it survives Cmd+R.
 const INIT_SCRIPT = `
+const ZOOM_KEY = 'mdlive-zoom';
+const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+let zoom = Number(localStorage.getItem(ZOOM_KEY)) || 1;
+const applyZoom = () => {
+  document.documentElement.style.zoom = String(zoom);
+  localStorage.setItem(ZOOM_KEY, String(zoom));
+};
+const stepZoom = (direction) => {
+  const steps = direction > 0 ? ZOOM_STEPS.filter((step) => step > zoom) : ZOOM_STEPS.filter((step) => step < zoom).reverse();
+  zoom = steps[0] ?? zoom;
+  applyZoom();
+};
+applyZoom();
 window.addEventListener('load', () => {
   const chrome = window.outerHeight > 0 ? window.outerHeight - window.innerHeight : 0;
   window.mdliveFitHeight(screen.availHeight - chrome);
@@ -47,6 +61,16 @@ document.addEventListener('keydown', (event) => {
   } else if (key === 'r') {
     event.preventDefault();
     Promise.resolve(window.mdliveBeforeQuit?.()).finally(() => location.reload());
+  } else if (key === '=' || key === '+') {
+    event.preventDefault();
+    stepZoom(1);
+  } else if (key === '-') {
+    event.preventDefault();
+    stepZoom(-1);
+  } else if (key === '0') {
+    event.preventDefault();
+    zoom = 1;
+    applyZoom();
   }
 });
 `;
